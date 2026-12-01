@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#030107">
+<title>Cây thông Giáng sinh phát sáng</title>
+<style>
+  :root { color-scheme: dark; }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  html, body {
+    width: 100%; height: 100%;
+    margin: 0; overflow: hidden;
+  }
+  body {
+    background: #030107;
+    color: #fff3fa;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    overscroll-behavior: none;
+  }
+  button { font: inherit; }
+
+  #scene {
+    position: fixed; inset: 0;
+    display: block;
+    width: 100%; height: 100%;
+    touch-action: none;
+    cursor: grab;
+  }
+  #scene.dragging { cursor: grabbing; }
+  #scene:focus-visible { outline: 1px solid #ffbde6; outline-offset: -4px; }
+
+  .greeting {
+    position: fixed;
+    top: clamp(24px, 6vh, 60px);
+    left: clamp(24px, 5vw, 80px);
+    z-index: 1;
+    margin: 0;
+    pointer-events: none;
+    user-select: none;
+    font-family: "Brush Script MT", "Segoe Script", "Apple Chancery", "URW Chancery L", cursive;
+    font-size: clamp(40px, 6.4vw, 84px);
+    font-style: italic;
+    font-weight: 400;
+    line-height: .97;
+    letter-spacing: -.045em;
+    color: #fff1fa;
+    transform: rotate(-8deg);
+    transform-origin: top left;
+    text-shadow:
+      0 0 3px #fff,
+      0 0 13px #ffb0dc,
+      0 0 32px #f561ba,
+      0 0 64px #b32a7c;
+  }
+  .greeting span { display: block; white-space: nowrap; }
+  .greeting span + span { margin-left: .16em; font-size: 1.06em; }
+
+  .panel {
+    position: fixed;
+    z-index: 3;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 20px);
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 191, 226, .23);
+    border-radius: 18px;
+    background: rgba(12, 5, 17, .76);
+    box-shadow: 0 8px 35px #0008, inset 0 0 22px #f8b1df08;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    user-select: none;
+  }
+  .buttons { display: flex; justify-content: center; gap: 7px; }
+
+  button {
+    padding: 9px 12px;
+    border: 1px solid #ffc9e82e;
+    border-radius: 10px;
+    background: #ffffff09;
+    color: #fff1fa;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .15s, border-color .15s;
+  }
+  button:hover { background: #ffb8df1c; border-color: #ffc9e875; }
+  button:active { background: #ffb8df33; }
+  button:focus-visible { outline: 2px solid #ffbbdf; outline-offset: 3px; }
+
+  .hint {
+    margin: 8px 0 0;
+    text-align: center;
+    color: #dbc2d2;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  #reveal {
+    position: fixed;
+    z-index: 3;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    background: #100713c9;
+  }
+
+  #toast {
+    position: fixed;
+    z-index: 5;
+    bottom: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: #21101fef;
+    border: 1px solid #ffd0e642;
+    color: #fff1fa;
+    font-size: 13px;
+    text-align: center;
+    opacity: 0;
+    transition: opacity .2s;
+    pointer-events: none;
+  }
+  #toast.visible { opacity: 1; }
+
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  noscript {
+    position: fixed;
+    z-index: 10;
+    inset: 40% 20px auto;
+    text-align: center;
+    color: white;
+  }
+
+  @media (max-width: 480px) {
+    .panel { padding: 9px; border-radius: 14px; }
+    .buttons { gap: 5px; }
+    button { padding: 9px 10px; font-size: 12px; }
+    .hint { font-size: 10px; }
+  }
+  @media (max-height: 430px) {
+    .greeting { top: 20px; font-size: clamp(34px, 6vw, 54px); }
+    .panel { padding: 7px 9px; bottom: 8px; }
+    .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene" tabindex="0" role="img" aria-describedby="description"
+        aria-label="Cây thông hạt sáng trắng hồng và biển hạt vàng đang xoay">
+  Trình duyệt cần hỗ trợ Canvas để hiển thị hiệu ứng.
+</canvas>
+
+<h1 class="greeting" aria-label="Merry Christmas">
+  <span aria-hidden="true">Merry</span>
+  <span aria-hidden="true">Christmas</span>
+</h1>
+
+<p id="description" class="sr-only">
+  Kéo chuột hoặc một ngón tay để xoay. Cuộn chuột hoặc chụm hai ngón để zoom.
+  Phím cách: dừng hoặc chạy. R: đặt lại. F: toàn màn hình. H: ẩn hoặc hiện điều khiển.
+</p>
+
+<div class="panel" id="panel" role="group" aria-label="Điều khiển hiệu ứng">
+  <div class="buttons">
+    <button id="play" type="button" title="Phím cách" aria-label="Dừng hoặc chạy hoạt ảnh" aria-pressed="false">Dừng</button>
+    <button id="reset" type="button" title="Phím R">Đặt lại</button>
+    <button id="fullscreen" type="button" title="Phím F" aria-pressed="false">Toàn màn hình</button>
+    <button id="hide" type="button" title="Phím H">Ẩn</button>
+  </div>
+  <p class="hint">Kéo để xoay - Cuộn / chụm để zoom - Space: dừng/chạy</p>
+</div>
+
+<button id="reveal" type="button" hidden title="Phím H">Hiện điều khiển</button>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Hãy bật JavaScript để xem cây thông Giáng sinh.</noscript>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ============================================================
+     0. 工具函数 & 运行环境检测
+     ============================================================ */
+  const TAU = Math.PI * 2;
+
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+  const rand  = (lo, hi) => lo + Math.random() * (hi - lo);
+
+  const coarse  = window.matchMedia('(pointer: coarse)').matches;
+  const narrow  = innerWidth < 760;
+  const compact = coarse || narrow;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ============================================================
+     1. DOM 引用
+     ============================================================ */
+  const canvas = document.getElementById('scene');
+  const ctx    = canvas.getContext('2d', { alpha: false });
+
+  const panel      = document.getElementById('panel');
+  const playBtn    = document.getElementById('play');
+  const resetBtn   = document.getElementById('reset');
+  const fsBtn      = document.getElementById('fullscreen');
+  const hideBtn    = document.getElementById('hide');
+  const revealBtn  = document.getElementById('reveal');
+  const toast      = document.getElementById('toast');
+
+  if (!ctx) {
+    toast.textContent = 'Trình duyệt này chưa hỗ trợ Canvas 2D.';
+    toast.classList.add('visible');
+    return;
+  }
+
+  /* ============================================================
+     2. 常量
+     ============================================================ */
+  const CAMERA       = 1100;              // 虚拟焦距
+  const PIXEL_BUDGET = 3_200_000;         // 设备像素上限，防止高 DPI 大屏掉帧
+  const MAX_DPR      = 1.75;
+
+  // 根据设备能力决定粒子数量
+  const TREE_COUNT = reduced ? 1800 : (compact ? 2600 : 4300);
+  const SEA_COUNT  = reduced ? 1800 : (compact ? 2700 : 4300);
+  const SNOW_COUNT = reduced ? 40   : (compact ? 90   : 150);
+
+  /* ============================================================
+     3. 状态
+     ============================================================ */
+  const view = { yaw: 0.18, pitch: 0.21, zoom: 1 };
+
+  let W = 1, H = 1, dpr = 1;
+  let centerX = 0, centerY = 0;
+  let worldScale = 1;
+
+  let running    = true;
+  let clock      = 0;
+  let lastT      = 0;
+  let rafId      = 0;
+  let needsResize = true;
+  let toastTimer = 0;
+
+  const pointers = new Map();
+  let gesture = null;
+
+  /* ============================================================
+     4. 预渲染精灵（所有渐变只在这里创建一次）
+     ============================================================ */
+  function makeGlow(rgb, core = '255,255,255') {
+    const SIZE = 64;
+    const c = document.createElement('canvas');
+    c.width = c.height = SIZE;
+    const g = c.getContext('2d');
+
+    const grad = g.createRadialGradient(SIZE / 2, SIZE / 2, 0, SIZE / 2, SIZE / 2, SIZE / 2);
+    grad.addColorStop(0.000, `rgba(${core},1)`);
+    grad.addColorStop(0.075, `rgba(${core},.98)`);
+    grad.addColorStop(0.200, `rgba(${rgb},.78)`);
+    grad.addColorStop(0.460, `rgba(${rgb},.16)`);
+    grad.addColorStop(1.000, `rgba(${rgb},0)`);
+
+    g.fillStyle = grad;
+    g.fillRect(0, 0, SIZE, SIZE);
+    return c;
+  }
+
+  function makeStar() {
+    const SIZE = 160;
+    const c = document.createElement('canvas');
+    c.width = c.height = SIZE;
+    const g = c.getContext('2d');
+    const ctr = SIZE / 2;
+
+    // 光晕
+    const halo = g.createRadialGradient(ctr, ctr, 0, ctr, ctr, ctr - 2);
+    halo.addColorStop(0.00, 'rgba(255,244,186,.88)');
+    halo.addColorStop(0.28, 'rgba(255,211,80,.42)');
+    halo.addColorStop(1.00, 'rgba(255,183,38,0)');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, SIZE, SIZE);
+
+    // 十字光芒
+    g.strokeStyle = 'rgba(255,230,156,.55)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(ctr, ctr - 58); g.lineTo(ctr, ctr + 58);
+    g.moveTo(ctr - 50, ctr); g.lineTo(ctr + 50, ctr);
+    g.stroke();
+
+    // 五角星
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      const r = i % 2 === 0 ? 33 : 14;
+      const x = ctr + Math.cos(a) * r;
+      const y = ctr + Math.sin(a) * r;
+      i === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+    }
+    g.closePath();
+    g.shadowColor = '#ffd16b';
+    g.shadowBlur = 18;
+    g.fillStyle = '#ffeaa0';
+    g.strokeStyle = '#fff8d9';
+    g.lineWidth = 1.5;
+    g.fill();
+    g.stroke();
+
+    return c;
+  }
+
+  const sprites = {
+    white   : makeGlow('255,229,249'),
+    pink    : makeGlow('255,112,194'),
+    blush   : makeGlow('255,178,223'),
+    gold    : makeGlow('255,185,49',  '255,249,210'),
+    paleGold: makeGlow('255,224,137', '255,255,237'),
+    snow    : makeGlow('214,225,255')
+  };
+  const starSprite = makeStar();
+
+  /* ============================================================
+     5. 场景数据生成（只执行一次）
+     ============================================================ */
+  function particle(x, y, z, sprite, size, alpha) {
+    return {
+      x, y, z, sprite, size, alpha,
+      phase: rand(0, TAU),
+      speed: rand(1, 3.5)
+    };
+  }
+
+  // --- 5.1 圣诞树：5 圈螺旋，底宽顶窄 ---
+  const tree = [];
+  (function buildTree() {
+    const TURNS = 5;
+    for (let i = 0; i < TREE_COUNT; i++) {
+      const t = (i + Math.random()) / TREE_COUNT;   // 0 = 底部, 1 = 顶部
+
+      // 少量"飞散"粒子，让轮廓更自然
+      const spray = Math.random() < 0.12 ? 3.3 : 1;
+
+      const angle  = t * TAU * TURNS + 0.35 + rand(-0.012, 0.012) * spray;
+      const radius = 154 * Math.pow(1 - t, 0.94)
+                   + (Math.random() + Math.random() - 1) * 2.4 * spray;
+      const y      = -160 + t * 345 + rand(-2.1, 2.1) * spray;
+
+      const roll   = Math.random();
+      const sprite = roll < 0.32 ? sprites.white
+                   : roll < 0.80 ? sprites.pink
+                   :               sprites.blush;
+
+      // 2.5% 的粒子放大一点，形成"亮点"
+      const big = Math.random() < 0.025;
+
+      tree.push(particle(
+        Math.cos(angle) * radius,
+        y,
+        Math.sin(angle) * radius,
+        sprite,
+        rand(0.78, 1.65) * (big ? 1.65 : 1),
+        spray > 1 ? rand(0.25, 0.62) : rand(0.55, 1)
+      ));
+    }
+  })();
+
+  // --- 5.2 金色粒子海：三条旋臂 + 随机散布 ---
+  const sea = [];
+  (function buildSea() {
+    for (let i = 0; i < SEA_COUNT; i++) {
+      const u   = Math.random();
+      const arm = i % 3;
+
+      let radius = 35 + 405 * Math.sqrt(u) + rand(-12, 12);
+      let angle  = u * TAU * 2.7 + arm * TAU / 3 + rand(-0.065, 0.065);
+
+      // 22% 的粒子随机撒在整个平面上，避免螺旋过于规整
+      if (Math.random() < 0.22) {
+        radius = 465 * Math.sqrt(Math.random());
+        angle  = rand(0, TAU);
+      }
+
+      sea.push(particle(
+        Math.cos(angle) * radius,
+        -162 + rand(-1.5, 1.5),
+        Math.sin(angle) * radius,
+        Math.random() < 0.18 ? sprites.paleGold : sprites.gold,
+        rand(0.65, 1.5),
+        rand(0.28, 0.90)
+      ));
+    }
+  })();
+
+  // --- 5.3 屏幕闪烁星点 ---
+  const twinkles = Array.from({ length: 32 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    size: rand(4, 10),
+    phase: rand(0, TAU),
+    speed: rand(0.4, 1.3)
+  }));
+
+  // --- 5.4 雪花 ---
+  let snow = [];
+  function resetSnow() {
+    snow = Array.from({ length: SNOW_COUNT }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      size: rand(0.5, 1.7),
+      speed: rand(12, 42),
+      drift: rand(-9, 9),
+      phase: rand(0, TAU),
+      near: Math.random() < 0.38
+    }));
+  }
+  resetSnow();
+
+  /* ============================================================
+     6. 背景缓存（仅在尺寸变化时重建）
+     ============================================================ */
+  const sky    = document.createElement('canvas');
+  const skyCtx = sky.getContext('2d', { alpha: false });
+
+  function resize() {
+    const nw = Math.max(1, window.innerWidth);
+    const nh = Math.max(1, window.innerHeight);
+    const ndpr = Math.min(
+      window.devicePixelRatio || 1,
+      MAX_DPR,
+      Math.sqrt(PIXEL_BUDGET / (nw * nh))
+    );
+
+    // 尺寸与 DPR 都没变 → 跳过重建
+    if (nw === W && nh === H && Math.abs(ndpr - dpr) < 0.001) {
+      needsResize = false;
+      return;
+    }
+
+    W = nw;
+    H = nh;
+    dpr = ndpr;
+
+    canvas.width  = Math.max(1, Math.round(W * dpr));
+    canvas.height = Math.max(1, Math.round(H * dpr));
+    sky.width     = canvas.width;
+    sky.height    = canvas.height;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    skyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const landscape = W >= H;
+    centerX = W * (landscape ? 0.54 : 0.50);
+    centerY = H * (landscape ? 0.48 : 0.54);
+
+    // 底色
+    skyCtx.fillStyle = '#020105';
+    skyCtx.fillRect(0, 0, W, H);
+
+    // 中央氛围光
+    const ambient = skyCtx.createRadialGradient(
+      centerX, centerY, 0,
+      centerX, centerY, Math.max(W, H) * 0.68
+    );
+    ambient.addColorStop(0.00, '#160919');
+    ambient.addColorStop(0.48, '#08040e');
+    ambient.addColorStop(1.00, '#020105');
+    skyCtx.fillStyle = ambient;
+    skyCtx.fillRect(0, 0, W, H);
+
+    // 星点
+    const count = clamp(Math.floor(W * H / 2600), 90, 650);
+    for (let i = 0; i < count; i++) {
+      const s = rand(0.45, 1.65);
+      skyCtx.fillStyle = `rgba(236,227,255,${rand(0.13, 0.77)})`;
+      skyCtx.fillRect(Math.random() * W, Math.random() * H, s, s);
+    }
+
+    needsResize = false;
+  }
+
+  /* ============================================================
+     7. 3D → 2D 投影绘制
+        发光体用叠加混合（lighter），无需按深度排序
+     ============================================================ */
+  function drawParticles(list, yaw) {
+    const sinYaw   = Math.sin(yaw);
+    const cosYaw   = Math.cos(yaw);
+    const sinPitch = Math.sin(view.pitch);
+    const cosPitch = Math.cos(view.pitch);
+    const t        = clock;
+
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+
+      // 绕 Y 轴旋转
+      const rx = p.x * cosYaw + p.z * sinYaw;
+      const rz = p.z * cosYaw - p.x * sinYaw;
+
+      // 绕 X 轴俯仰
+      const ry    = p.y * cosPitch - rz * sinPitch;
+      const depth = p.y * sinPitch + rz * cosPitch;
+
+      const k     = CAMERA / (CAMERA - depth);
+      const scale = worldScale * k;
+
+      const sx   = centerX + rx * scale;
+      const sy   = centerY - ry * scale;
+      const size = p.size * 6.4 * scale;
+
+      // 视锥裁剪
+      if (sx < -size || sx > W + size || sy < -size || sy > H + size) continue;
+
+      const pulse     = 0.66 + 0.34 * Math.sin(t * p.speed + p.phase);
+      const depthFade = clamp(0.72 + depth * 0.0014, 0.32, 1);
+
+      ctx.globalAlpha = p.alpha * pulse * depthFade;
+      ctx.drawImage(p.sprite, sx - size * 0.5, sy - size * 0.5, size, size);
+    }
+  }
+
+  function drawTopStar() {
+    const y     = 205 + Math.sin(clock * 1.7) * 0.7;
+    const depth = y * Math.sin(view.pitch);
+    const scale = worldScale * CAMERA / (CAMERA - depth);
+    const py    = centerY - y * Math.cos(view.pitch) * scale;
+    const size  = 88 * scale * (1 + Math.sin(clock * 2.1) * 0.035);
+
+    ctx.save();
+    ctx.translate(centerX, py);
+    ctx.rotate(Math.sin(clock * 0.6) * 0.035);
+    ctx.globalAlpha = 0.94 + Math.sin(clock * 2) * 0.06;
+    ctx.drawImage(starSprite, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+
+  function updateSnow(dt) {
+    for (let i = 0; i < snow.length; i++) {
+      const p = snow[i];
+      p.y += p.speed * dt / H;
+      p.x += (p.drift + Math.sin(clock * 0.5 + p.phase) * 6) * dt / W;
+
+      if (p.y > 1.03) { p.y = -0.03; p.x = Math.random(); }
+      if (p.x < -0.03) p.x = 1.03;
+      else if (p.x > 1.03) p.x = -0.03;
+    }
+  }
+
+  function drawSnow(near) {
+    for (let i = 0; i < snow.length; i++) {
+      const p = snow[i];
+      if (p.near !== near) continue;
+      const size = p.size * (near ? 7 : 4.5);
+      ctx.globalAlpha = near ? 0.55 : 0.25;
+      ctx.drawImage(
+        sprites.snow,
+        p.x * W - size / 2,
+        p.y * H - size / 2,
+        size, size
+      );
+    }
+  }
+
+  /* ============================================================
+     8. 渲染主流程
+     ============================================================ */
+  function render() {
+    worldScale = Math.min(H / 640, W / 340) * view.zoom;
+
+    // 背景
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.drawImage(sky, 0, 0, W, H);
+
+    // 发光层
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 屏幕星点
+    for (let i = 0; i < twinkles.length; i++) {
+      const p = twinkles[i];
+      const s = 0.5 + 0.5 * Math.sin(clock * p.speed + p.phase);
+      const s4 = s * s * s * s;
+      ctx.globalAlpha = 0.12 + 0.50 * s4;
+      const sz = p.size;
+      ctx.drawImage(
+        sprites.white,
+        p.x * W - sz / 2,
+        p.y * H - sz / 2,
+        sz, sz
+      );
+    }
+
+    drawSnow(false);
+
+    // 金色粒子海：额外缓慢自转
+    drawParticles(sea, view.yaw + (reduced ? 0 : clock * 0.045));
+
+    // 圣诞树
+    drawParticles(tree, view.yaw);
+
+    // 顶部星星
+    drawTopStar();
+
+    // 前景雪花
+    drawSnow(true);
+
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* ============================================================
+     9. 主循环
+     ============================================================ */
+  function requestDraw() {
+    if (!rafId && !document.hidden) {
+      rafId = requestAnimationFrame(frame);
+    }
+  }
+
+  function frame(now) {
+    rafId = 0;
+
+    if (needsResize) resize();
+
+    const dt = lastT ? clamp((now - lastT) / 1000, 0, 0.05) : 0;
+    lastT = now;
+
+    if (running) {
+      clock += dt;
+
+      // 无手势时缓慢自转（减少动态偏好下不自动转）
+      if (!pointers.size && !reduced) {
+        view.yaw = (view.yaw + dt * 0.09) % TAU;
+      }
+
+      updateSnow(dt);
+    }
+
+    render();
+
+    // 运行中持续请求下一帧；暂停时只响应显式 requestDraw()
+    if (running) requestDraw();
+  }
+
+  /* ============================================================
+     10. 手势：单指/鼠标旋转，双指/滚轮缩放
+     ============================================================ */
+  function rebaseGesture() {
+    const pts = Array.from(pointers.values());
+
+    if (!pts.length) { gesture = null; return; }
+
+    if (pts.length === 1) {
+      gesture = {
+        mode : 'rotate',
+        x    : pts[0].x,
+        y    : pts[0].y,
+        yaw  : view.yaw,
+        pitch: view.pitch
+      };
+    } else {
+      const a = pts[0], b = pts[1];
+      gesture = {
+        mode     : 'pinch',
+        distance : Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+        x        : (a.x + b.x) / 2,
+        y        : (a.y + b.y) / 2,
+        yaw      : view.yaw,
+        pitch    : view.pitch,
+        zoom     : view.zoom
+      };
+    }
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    canvas.focus({ preventScroll: true });
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* 某些浏览器不支持 */ }
+
+    canvas.classList.add('dragging');
+    rebaseGesture();
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (!gesture) return;
+    const pts = Array.from(pointers.values());
+
+    if (pts.length === 1 && gesture.mode === 'rotate') {
+      view.yaw   = gesture.yaw   + (pts[0].x - gesture.x) * 0.006;
+      view.pitch = clamp(gesture.pitch + (pts[0].y - gesture.y) * 0.003, 0.055, 0.60);
+    } else if (pts.length > 1 && gesture.mode === 'pinch') {
+      const a = pts[0], b = pts[1];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+
+      view.zoom  = clamp(gesture.zoom * dist / gesture.distance, 0.55, 2.2);
+      view.yaw   = gesture.yaw   + ((a.x + b.x) / 2 - gesture.x) * 0.006;
+      view.pitch = clamp(gesture.pitch + ((a.y + b.y) / 2 - gesture.y) * 0.003, 0.055, 0.60);
+    }
+
+    requestDraw();
+  });
+
+  function endPointer(e) {
+    if (!pointers.delete(e.pointerId)) return;
+    rebaseGesture();
+    if (!pointers.size) canvas.classList.remove('dragging');
+  }
+
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('lostpointercapture', endPointer);
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1;
+    view.zoom = clamp(
+      view.zoom * Math.exp(-e.deltaY * unit * 0.001),
+      0.55, 2.2
+    );
+    if (pointers.size) rebaseGesture();
+    requestDraw();
+  }, { passive: false });
+
+  /* ============================================================
+     11. 控制面板 / 快捷键
+     ============================================================ */
+  function updateButtons() {
+    playBtn.textContent = running ? 'Dừng' : 'Chạy';
+    playBtn.setAttribute('aria-pressed', String(!running));
+
+    const full = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fsBtn.textContent = full ? 'Thoát toàn màn hình' : 'Toàn màn hình';
+    fsBtn.setAttribute('aria-pressed', String(full));
+  }
+
+  function toggleRunning() {
+    running = !running;
+    lastT = 0;                 // 恢复时避免 dt 跳变
+    updateButtons();
+    requestDraw();
+  }
+
+  function resetView() {
+    view.yaw = 0.18;
+    view.pitch = 0.21;
+    view.zoom = 1;
+    clock = 0;
+    lastT = 0;
+    resetSnow();
+    rebaseGesture();
+    requestDraw();
+  }
+
+  function setPanelVisible(visible) {
+    panel.hidden = !visible;
+    revealBtn.hidden = visible;
+    (visible ? hideBtn : revealBtn).focus({ preventScroll: true });
+  }
+
+  function showToast(message) {
+    clearTimeout(toastTimer);
+    toast.textContent = message;
+    toast.classList.add('visible');
+    toastTimer = setTimeout(() => toast.classList.remove('visible'), 3500);
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (!exit) throw new Error('unsupported');
+        await exit.call(document);
+      } else {
+        const root = document.documentElement;
+        const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (!enter) throw new Error('unsupported');
+        await enter.call(root);
+      }
+    } catch (_) {
+      showToast('Trình duyệt không cho phép toàn màn hình ở chế độ hiện tại.');
+    }
+  }
+
+  playBtn.addEventListener('click', toggleRunning);
+  resetBtn.addEventListener('click', resetView);
+  fsBtn.addEventListener('click', toggleFullscreen);
+  hideBtn.addEventListener('click', () => setPanelVisible(false));
+  revealBtn.addEventListener('click', () => setPanelVisible(true));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+
+    const target = e.target;
+    if (target instanceof Element) {
+      if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if ((e.code === 'Space' || e.code === 'Enter') && target.closest('button')) return;
+    }
+
+    switch (e.code) {
+      case 'Space':
+        e.preventDefault();
+        toggleRunning();
+        break;
+      case 'KeyR':
+        resetView();
+        break;
+      case 'KeyF':
+        toggleFullscreen();
+        break;
+      case 'KeyH':
+        setPanelVisible(panel.hidden);
+        break;
+      case 'Equal':
+      case 'NumpadAdd':
+        e.preventDefault();
+        view.zoom = clamp(view.zoom * 1.1, 0.55, 2.2);
+        requestDraw();
+        break;
+      case 'Minus':
+      case 'NumpadSubtract':
+        e.preventDefault();
+        view.zoom = clamp(view.zoom / 1.1, 0.55, 2.2);
+        requestDraw();
+        break;
+    }
+  });
+
+  /* ============================================================
+     12. 窗口 / 全屏 / 页面可见性
+     ============================================================ */
+  window.addEventListener('resize', () => {
+    needsResize = true;
+    requestDraw();
+  }, { passive: true });
+
+  function onFullscreenChange() {
+    updateButtons();
+    needsResize = true;
+    requestDraw();
+  }
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+  document.addEventListener('visibilitychange', () => {
+    lastT = 0;
+    if (document.hidden) {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+    } else {
+      requestDraw();
+    }
+  });
+
+  /* ============================================================
+     13. 启动
+     ============================================================ */
+  updateButtons();
+  requestDraw();
+})();
+</script>
+</body>
+</html>
